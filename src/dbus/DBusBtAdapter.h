@@ -46,6 +46,10 @@ namespace MagicPodsCore {
             return _isPowered;
         }
 
+        // MAC address ("XX:XX:XX:XX:XX:XX") of the currently selected adapter,
+        // or an empty string when no adapter is available or it cannot be read.
+        std::string GetAddress() const;
+
         void SetPowered(bool powered);
         void SetPoweredAsync(bool powered, std::function<void(const sdbus::Error*)>&& callback);
 

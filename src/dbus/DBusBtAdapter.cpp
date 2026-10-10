@@ -139,6 +139,23 @@ namespace MagicPodsCore {
         return _currentAdapterProxy;
     }
 
+    std::string DBusBtAdapter::GetAddress() const {
+        const auto adapterProxy = GetCurrentAdapterProxy();
+        if (!adapterProxy) {
+            return {};
+        }
+
+        try {
+            return adapterProxy->getProperty("Address")
+                .onInterface(BLUEZ_ADAPTER_INTERFACE)
+                .get<std::string>();
+        }
+        catch (const std::exception& error) {
+            Logger::Warn("Failed to read Bluetooth adapter address: %s", error.what());
+            return {};
+        }
+    }
+
     bool DBusBtAdapter::IsCurrentAdapter(const sdbus::ObjectPath& objectPath) const {
         std::lock_guard lock{_mutex};
         return _currentAdapterPath == objectPath;

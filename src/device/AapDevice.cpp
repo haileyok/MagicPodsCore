@@ -33,9 +33,12 @@
 #include "capabilities/aap/AapHearingProtectionStrengthCapability.h"
 #include "capabilities/aap/AapOptimizedChargeCapability.h"
 #include "capabilities/aap/AapSleepDetectionCapability.h"
+#include "capabilities/aap/AapHandoffCapability.h"
 #include "sdk/aap/setters/AapInit.h"
 #include "sdk/aap/setters/AapInitExt.h"
 #include "sdk/aap/setters/AapEnableNotifications.h"
+#include "sdk/aap/setters/AapRequestNotifications.h"
+#include "sdk/aap/setters/AapSetFeatureFlags.h"
 #include "sdk/aap/setters/AapPrivateKeys.h"
 #include "capabilities/cmn/CmnBluetoothCodecCapability.h"
 
@@ -50,7 +53,8 @@ namespace MagicPodsCore
         std::shared_ptr<PulseAudioClient> audioClient,
         std::shared_ptr<SettingsService> settingsService,
         std::shared_ptr<MediaController> mediaController,
-        std::shared_ptr<DBusBasedBleAdvertisingService> bleService) : Device(deviceInfo, audioClient, settingsService, mediaController), _bleService{bleService}
+        std::shared_ptr<DBusBasedBleAdvertisingService> bleService,
+        std::string selfMac) : Device(deviceInfo, audioClient, settingsService, mediaController), _bleService{bleService}, _selfMac{std::move(selfMac)}
     {
         _getOnAdReceivedEventId = _bleService->GetOnAdReceivedEvent().Subscribe([this](size_t id,  const MagicPodsCore::BleAdertisingData& adData){
             _onLeDataReceived.FireEvent(adData);
@@ -151,10 +155,10 @@ namespace MagicPodsCore
         _volumeSinkName.clear();
     }
 
-    std::shared_ptr<AapDevice> AapDevice::Create(std::shared_ptr<DBusDeviceInfo> deviceInfo, std::shared_ptr<PulseAudioClient> audioClient, std::shared_ptr<SettingsService> settingsService, std::shared_ptr<MediaController> mediaController, std::shared_ptr<DBusBasedBleAdvertisingService> bleService)
+    std::shared_ptr<AapDevice> AapDevice::Create(std::shared_ptr<DBusDeviceInfo> deviceInfo, std::shared_ptr<PulseAudioClient> audioClient, std::shared_ptr<SettingsService> settingsService, std::shared_ptr<MediaController> mediaController, std::shared_ptr<DBusBasedBleAdvertisingService> bleService, std::string selfMac)
     {
         // Shared from the start, so Init() can already hand a weak reference to the deferred client restart.
-        auto device = std::make_shared<AapDevice>(deviceInfo, audioClient, settingsService, mediaController, bleService);
+        auto device = std::make_shared<AapDevice>(deviceInfo, audioClient, settingsService, mediaController, bleService, std::move(selfMac));
 
         device->capabilities.push_back(std::make_unique<CmnBluetoothCodecCapability>(*device));
         device->capabilities.push_back(std::make_unique<AapBatteryCapability>(*device));
@@ -200,12 +204,21 @@ namespace MagicPodsCore
 
         if (AapDigitalCrownCapability::IsSupported(deviceInfo->GetProductId()))
             device->capabilities.push_back(std::make_unique<AapDigitalCrownCapability>(*device));
+        device->capabilities.push_back(std::make_unique<AapHandoffCapability>(*device, device->GetSelfMac()));
 
         device->_clientStartData.push_back(AapInit{}.Request());
         device->_clientStartData.push_back(AapEnableNotifications{AapNotificationsMode::Unknown2}.Request());
         device->_clientStartData.push_back(AapEnableNotifications{AapNotificationsMode::Unknown1}.Request());
         if (AapInitExt::IsSupported(deviceInfo->GetProductId()))
             device->_clientStartData.push_back(AapInitExt{}.Request());
+
+        if (!device->LoadSettingString("irk").has_value() || !device->LoadSettingString("enc").has_value()) //TODO: irk and enc must be renamed to aap_irk and aap_enc
+        // Feature flags + notification subscription (LibrePods connect-time
+        // packets): these make the buds report their connected-device list
+        // (0x2E) and audio source (0x0E) updates to the handoff capability.
+        // No handoff action ever fires from these updates alone.
+        device->_clientStartData.push_back(AapSetFeatureFlags{}.Request());
+        device->_clientStartData.push_back(AapRequestNotifications{}.Request());
 
         if (!device->LoadSettingString("irk").has_value() || !device->LoadSettingString("enc").has_value()) //TODO: irk and enc must be renamed to aap_irk and aap_enc
             device->_clientStartData.push_back(AapPrivateKeys{}.Request());

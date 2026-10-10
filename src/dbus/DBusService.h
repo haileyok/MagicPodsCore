@@ -47,6 +47,10 @@ namespace MagicPodsCore {
             return _bluetoothAdapter.IsPowered();
         }
 
+        // MAC address ("XX:XX:XX:XX:XX:XX") of the currently selected bluetooth
+        // adapter, or an empty string if none is available or it cannot be read.
+        std::string GetDefaultBluetoothAdapterAddress();
+
         void EnableBluetoothAdapter();
         void EnableBluetoothAdapterAsync(std::function<void(const sdbus::Error*)>&& callback);
         void DisableBluetoothAdapter();

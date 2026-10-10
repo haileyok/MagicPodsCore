@@ -200,7 +200,7 @@ DevicesInfoFetcher::~DevicesInfoFetcher()
         }
 
         if (AapHelper::IsAapDevice(deviceInfo->GetVendorId(), deviceInfo->GetProductId())){
-            auto newDevice = AapDevice::Create(deviceInfo, _audioClient, _settingsService, _mediaController, _bleService);
+            auto newDevice = AapDevice::Create(deviceInfo, _audioClient, _settingsService, _mediaController, _bleService, _dbusService.GetDefaultBluetoothAdapterAddress());
             newDevice->GetConnectedPropertyChangedEvent().Subscribe([this](size_t listenerId, bool newValue) {
                 TrySelectNewActiveDevice();
             });

@@ -62,6 +62,10 @@ namespace MagicPodsCore {
         }
     }
 
+    std::string DBusService::GetDefaultBluetoothAdapterAddress() {
+        return _bluetoothAdapter.GetAddress();
+    }
+
     std::set<std::shared_ptr<DBusDeviceInfo>> DBusService::GetAllDevices() {
         std::set<std::shared_ptr<DBusDeviceInfo>> devices;
         for (const auto& [path, device] : _knownDevices) {

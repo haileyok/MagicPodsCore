@@ -167,8 +167,11 @@ namespace MagicPodsCore
         std::lock_guard lock{_stateMutex};
         auto bodyJson = nlohmann::json::object();
         bodyJson["selected"] = _enabled;
-        // bodyJson["active"] = _active.load();
-        // bodyJson["level"] = _level.load();
+        // Exposed by the Mac-parity fork: the frontend renders a live level
+        // meter for the virtual microphone. Upstream tracks both values
+        // already (see the decode callback and _active.store below).
+        bodyJson["active"] = _active.load();
+        bodyJson["level"] = _level.load();
         // if (_application.empty())
         //     bodyJson["application"] = nullptr;
         // else
