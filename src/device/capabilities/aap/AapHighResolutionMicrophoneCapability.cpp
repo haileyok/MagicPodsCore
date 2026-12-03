@@ -257,11 +257,24 @@ namespace MagicPodsCore
                 keepMicrophoneActive = _keepMicrophoneActive;
             }
             const bool connected = device.GetClientState() == ClientState::Connected;
-            const bool shouldCapture = enabled && connected && recording;
+            // Fork: upstream gates decoding on a PulseAudio source-output being
+            // attached to the virtual source. That misses native PipeWire links
+            // (EasyEffects feeds its input chain from the virtual source with a
+            // plain pw-link, which never shows up in
+            // pa_context_get_source_output_info_list) and any stack where
+            // pipewire-pulse routes capture streams to another source anyway, so
+            // the FIFO is never written and every application records silence.
+            // When the user asked for an always-hot virtual microphone
+            // (aap_mic_keep_alive, the default), decode whenever the microphone
+            // stream is running instead of waiting for a consumer we cannot see.
+            const bool shouldCapture = enabled && connected && (recording || keepMicrophoneActive);
 
             if (shouldCapture && !_captureActive.load())
             {
-                Logger::Info("Virtual microphone consumer detected: %s", application->c_str());
+                if (application.has_value())
+                    Logger::Info("Virtual microphone consumer detected: %s", application->c_str());
+                else
+                    Logger::Info("Starting capture for the always-on virtual microphone");
                 StartCapture(application);
             }
             else if (_captureActive.load() && !shouldCapture)
