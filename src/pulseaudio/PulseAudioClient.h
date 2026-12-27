@@ -64,6 +64,7 @@ namespace MagicPodsCore{
             bool FadeSinkVolume(uint32_t sinkIndex, const pa_cvolume& from, const pa_cvolume& to);
             std::vector<uint32_t> GetModuleIndexesByArgument(const std::string& value);
             std::optional<std::string> GetSourceConsumer(const std::string& sourceName);
+            bool IsSourceRunning(const std::string& sourceName);
             std::string GetNameFromMac(const std::string& mac);
             Event<CardInfo>& GatAudioCardPropertyChangedEvent() {
                 return _onAudioCardPropertyChangedEvent;

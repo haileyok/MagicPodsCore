@@ -248,7 +248,8 @@ namespace MagicPodsCore
         while (!_stopMonitor.load())
         {
             const auto application = _virtualMicrophone->GetConsumer();
-            const bool recording = application.has_value();
+            // Native PipeWire clients like EasyEffects link to the source directly and are not found by name, but the source only runs while something reads it.
+            const bool recording = application.has_value() || _virtualMicrophone->IsRunning();
             bool enabled;
             bool keepMicrophoneActive;
             {
@@ -261,7 +262,7 @@ namespace MagicPodsCore
 
             if (shouldCapture && !_captureActive.load())
             {
-                Logger::Info("Virtual microphone consumer detected: %s", application->c_str());
+                Logger::Info("Virtual microphone consumer detected: %s", application.value_or("PipeWire client").c_str());
                 StartCapture(application);
             }
             else if (_captureActive.load() && !shouldCapture)
@@ -324,7 +325,7 @@ namespace MagicPodsCore
                 pendingA2dpReset.reset();
             }
 
-            if (!enabled && !recording)
+            if (!enabled && !application.has_value())
             {
                 // Serialize the final decision with StartMonitor(). If the
                 // setting was enabled again while this iteration was running,

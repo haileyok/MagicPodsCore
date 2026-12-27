@@ -20,7 +20,7 @@ namespace MagicPodsCore
 {
     VirtualMicrophoneOutput::VirtualMicrophoneOutput(const std::string& path, bool useAutomaticGainControl)
     {
-        _fileDescriptor = open(path.c_str(), O_RDWR | O_CLOEXEC);
+        _fileDescriptor = open(path.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
         if (_fileDescriptor < 0)
         {
             Logger::Error("Failed to open virtual microphone FIFO %s: %s", path.c_str(), strerror(errno));
@@ -70,6 +70,9 @@ namespace MagicPodsCore
             {
                 if (errno == EINTR)
                     continue;
+                // The FIFO only fills up when nothing reads it. Drop the audio, a blocked write could not be stopped.
+                if (errno == EAGAIN)
+                    break;
                 Logger::Error("Virtual microphone FIFO write failed: %s", strerror(errno));
                 return std::nullopt;
             }
@@ -150,5 +153,10 @@ namespace MagicPodsCore
         if (!IsOpen())
             return std::nullopt;
         return _audioClient->GetSourceConsumer(SourceName);
+    }
+
+    bool VirtualMicrophone::IsRunning() const
+    {
+        return IsOpen() && _audioClient->IsSourceRunning(SourceName);
     }
 }

@@ -55,5 +55,6 @@ namespace MagicPodsCore
         bool IsOpen() const;
         std::unique_ptr<VirtualMicrophoneOutput> OpenOutput(bool useAutomaticGainControl) const;
         std::optional<std::string> GetConsumer() const;
+        bool IsRunning() const;
     };
 }

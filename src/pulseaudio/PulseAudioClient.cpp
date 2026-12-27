@@ -622,34 +622,25 @@ namespace MagicPodsCore
         if (!connection.Connect("MagicPodsCore-SourceMonitor"))
             return std::nullopt;
 
-        struct SourceData
-        {
-            uint32_t Index{PA_INVALID_INDEX};
-            bool IsRunning{false};
-        } source{};
-
+        uint32_t sourceIndex = PA_INVALID_INDEX;
         auto sourceOperation = pa_context_get_source_info_by_name(
             connection.Context,
             sourceName.c_str(),
             [](pa_context*, const pa_source_info* info, int eol, void* userdata)
             {
-                if (eol || !info)
-                    return;
-
-                auto& data = *static_cast<SourceData*>(userdata);
-                data.Index = info->index;
-                data.IsRunning = info->state == PA_SOURCE_RUNNING;
+                if (!eol && info)
+                    *static_cast<uint32_t*>(userdata) = info->index;
             },
-            &source);
+            &sourceIndex);
 
-        if (!connection.Wait(sourceOperation) || source.Index == PA_INVALID_INDEX)
+        if (!connection.Wait(sourceOperation) || sourceIndex == PA_INVALID_INDEX)
             return std::nullopt;
 
         struct CallbackData
         {
             uint32_t SourceIndex;
             std::optional<std::string> Application{};
-        } callbackData{source.Index};
+        } callbackData{sourceIndex};
 
         auto outputOperation = pa_context_get_source_output_info_list(
             connection.Context,
@@ -674,11 +665,27 @@ namespace MagicPodsCore
 
         if (!connection.Wait(outputOperation))
             return std::nullopt;
-
-        // Native PipeWire clients like EasyEffects link to the source directly, so they have no source output to find. The source only runs while something reads it.
-        if (!callbackData.Application.has_value() && source.IsRunning)
-            return "Unknown application";
         return callbackData.Application;
+    }
+
+    bool PulseAudioClient::IsSourceRunning(const std::string& sourceName)
+    {
+        TemporaryPulseConnection connection{};
+        if (!connection.Connect("MagicPodsCore-SourceMonitor"))
+            return false;
+
+        bool isRunning = false;
+        auto operation = pa_context_get_source_info_by_name(
+            connection.Context,
+            sourceName.c_str(),
+            [](pa_context*, const pa_source_info* info, int eol, void* userdata)
+            {
+                if (!eol && info)
+                    *static_cast<bool*>(userdata) = info->state == PA_SOURCE_RUNNING;
+            },
+            &isRunning);
+
+        return connection.Wait(operation) && isRunning;
     }
 
     std::string PulseAudioClient::GetNameFromMac(const std::string &mac)
