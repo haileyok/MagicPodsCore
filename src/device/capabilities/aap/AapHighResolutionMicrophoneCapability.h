@@ -31,6 +31,7 @@ namespace MagicPodsCore
     private:
         static constexpr size_t AudioQueueCapacity = 256;
         static constexpr std::chrono::milliseconds MonitorInterval{400};
+        static constexpr int RelinkIdleChecks = 3;
         static constexpr std::chrono::milliseconds A2dpResetDelay{800};
         static constexpr std::chrono::milliseconds StallTimeout{2000};
         static constexpr float LevelRelease = 0.85f;

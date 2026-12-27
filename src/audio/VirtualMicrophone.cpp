@@ -148,15 +148,10 @@ namespace MagicPodsCore
         return output;
     }
 
-    std::optional<std::string> VirtualMicrophone::GetConsumer() const
+    SourceUsage VirtualMicrophone::GetUsage() const
     {
         if (!IsOpen())
-            return std::nullopt;
-        return _audioClient->GetSourceConsumer(SourceName);
-    }
-
-    bool VirtualMicrophone::IsRunning() const
-    {
-        return IsOpen() && _audioClient->IsSourceRunning(SourceName);
+            return {};
+        return _audioClient->GetSourceUsage(SourceName);
     }
 }

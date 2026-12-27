@@ -244,12 +244,21 @@ namespace MagicPodsCore
 
         Logger::Info("High-resolution microphone monitor started for %s", device.GetName().c_str());
         std::optional<std::chrono::steady_clock::time_point> pendingA2dpReset{};
+        bool hasNativeClient = false;
+        int idleChecks = 0;
 
         while (!_stopMonitor.load())
         {
-            const auto application = _virtualMicrophone->GetConsumer();
-            // Native PipeWire clients like EasyEffects link to the source directly and are not found by name, but the source only runs while something reads it.
-            const bool recording = application.has_value() || _virtualMicrophone->IsRunning();
+            const auto [isRunning, application] = _virtualMicrophone->GetUsage();
+            // Native PipeWire clients like EasyEffects are only known by the running source, and it pauses for a moment when they relink.
+            if (isRunning)
+            {
+                hasNativeClient = !application.has_value();
+                idleChecks = 0;
+            }
+            else if (hasNativeClient && ++idleChecks >= RelinkIdleChecks)
+                hasNativeClient = false;
+            const bool recording = application.has_value() || hasNativeClient;
             bool enabled;
             bool keepMicrophoneActive;
             {

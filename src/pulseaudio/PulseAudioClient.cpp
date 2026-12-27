@@ -616,31 +616,34 @@ namespace MagicPodsCore
         return callbackData.Indexes;
     }
 
-    std::optional<std::string> PulseAudioClient::GetSourceConsumer(const std::string& sourceName)
+    SourceUsage PulseAudioClient::GetSourceUsage(const std::string& sourceName)
     {
         TemporaryPulseConnection connection{};
         if (!connection.Connect("MagicPodsCore-SourceMonitor"))
-            return std::nullopt;
+            return {};
 
-        uint32_t sourceIndex = PA_INVALID_INDEX;
+        struct CallbackData
+        {
+            uint32_t SourceIndex{PA_INVALID_INDEX};
+            SourceUsage Usage{};
+        } callbackData{};
+
         auto sourceOperation = pa_context_get_source_info_by_name(
             connection.Context,
             sourceName.c_str(),
             [](pa_context*, const pa_source_info* info, int eol, void* userdata)
             {
-                if (!eol && info)
-                    *static_cast<uint32_t*>(userdata) = info->index;
+                if (eol || !info)
+                    return;
+
+                auto& data = *static_cast<CallbackData*>(userdata);
+                data.SourceIndex = info->index;
+                data.Usage.isRunning = info->state == PA_SOURCE_RUNNING;
             },
-            &sourceIndex);
+            &callbackData);
 
-        if (!connection.Wait(sourceOperation) || sourceIndex == PA_INVALID_INDEX)
-            return std::nullopt;
-
-        struct CallbackData
-        {
-            uint32_t SourceIndex;
-            std::optional<std::string> Application{};
-        } callbackData{sourceIndex};
+        if (!connection.Wait(sourceOperation) || callbackData.SourceIndex == PA_INVALID_INDEX)
+            return {};
 
         auto outputOperation = pa_context_get_source_output_info_list(
             connection.Context,
@@ -650,42 +653,22 @@ namespace MagicPodsCore
                     return;
 
                 auto& data = *static_cast<CallbackData*>(userdata);
-                if (info->source != data.SourceIndex || data.Application.has_value())
+                if (info->source != data.SourceIndex || data.Usage.application.has_value())
                     return;
 
                 const char* application = info->proplist ? pa_proplist_gets(info->proplist, PA_PROP_APPLICATION_NAME) : nullptr;
                 if (application)
-                    data.Application = application;
+                    data.Usage.application = application;
                 else if (info->name)
-                    data.Application = info->name;
+                    data.Usage.application = info->name;
                 else
-                    data.Application = "Unknown application";
+                    data.Usage.application = "Unknown application";
             },
             &callbackData);
 
         if (!connection.Wait(outputOperation))
-            return std::nullopt;
-        return callbackData.Application;
-    }
-
-    bool PulseAudioClient::IsSourceRunning(const std::string& sourceName)
-    {
-        TemporaryPulseConnection connection{};
-        if (!connection.Connect("MagicPodsCore-SourceMonitor"))
-            return false;
-
-        bool isRunning = false;
-        auto operation = pa_context_get_source_info_by_name(
-            connection.Context,
-            sourceName.c_str(),
-            [](pa_context*, const pa_source_info* info, int eol, void* userdata)
-            {
-                if (!eol && info)
-                    *static_cast<bool*>(userdata) = info->state == PA_SOURCE_RUNNING;
-            },
-            &isRunning);
-
-        return connection.Wait(operation) && isRunning;
+            return {};
+        return callbackData.Usage;
     }
 
     std::string PulseAudioClient::GetNameFromMac(const std::string &mac)

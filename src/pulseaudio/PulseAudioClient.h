@@ -44,6 +44,12 @@ namespace MagicPodsCore{
         }
     };
     
+    struct SourceUsage {
+        // The source only runs while something reads it, including native PipeWire clients which have no source output and therefore no name.
+        bool isRunning{false};
+        std::optional<std::string> application{};
+    };
+
     class PulseAudioClient{
         public:
             PulseAudioClient();
@@ -63,8 +69,7 @@ namespace MagicPodsCore{
             bool SwitchToCard(const CardInfo& card);
             bool FadeSinkVolume(uint32_t sinkIndex, const pa_cvolume& from, const pa_cvolume& to);
             std::vector<uint32_t> GetModuleIndexesByArgument(const std::string& value);
-            std::optional<std::string> GetSourceConsumer(const std::string& sourceName);
-            bool IsSourceRunning(const std::string& sourceName);
+            SourceUsage GetSourceUsage(const std::string& sourceName);
             std::string GetNameFromMac(const std::string& mac);
             Event<CardInfo>& GatAudioCardPropertyChangedEvent() {
                 return _onAudioCardPropertyChangedEvent;
