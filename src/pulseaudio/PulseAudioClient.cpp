@@ -622,25 +622,34 @@ namespace MagicPodsCore
         if (!connection.Connect("MagicPodsCore-SourceMonitor"))
             return std::nullopt;
 
-        uint32_t sourceIndex = PA_INVALID_INDEX;
+        struct SourceData
+        {
+            uint32_t Index{PA_INVALID_INDEX};
+            bool IsRunning{false};
+        } source{};
+
         auto sourceOperation = pa_context_get_source_info_by_name(
             connection.Context,
             sourceName.c_str(),
             [](pa_context*, const pa_source_info* info, int eol, void* userdata)
             {
-                if (!eol && info)
-                    *static_cast<uint32_t*>(userdata) = info->index;
-            },
-            &sourceIndex);
+                if (eol || !info)
+                    return;
 
-        if (!connection.Wait(sourceOperation) || sourceIndex == PA_INVALID_INDEX)
+                auto& data = *static_cast<SourceData*>(userdata);
+                data.Index = info->index;
+                data.IsRunning = info->state == PA_SOURCE_RUNNING;
+            },
+            &source);
+
+        if (!connection.Wait(sourceOperation) || source.Index == PA_INVALID_INDEX)
             return std::nullopt;
 
         struct CallbackData
         {
             uint32_t SourceIndex;
             std::optional<std::string> Application{};
-        } callbackData{sourceIndex};
+        } callbackData{source.Index};
 
         auto outputOperation = pa_context_get_source_output_info_list(
             connection.Context,
@@ -665,6 +674,10 @@ namespace MagicPodsCore
 
         if (!connection.Wait(outputOperation))
             return std::nullopt;
+
+        // Native PipeWire clients like EasyEffects link to the source directly, so they have no source output to find. The source only runs while something reads it.
+        if (!callbackData.Application.has_value() && source.IsRunning)
+            return "Unknown application";
         return callbackData.Application;
     }
 
